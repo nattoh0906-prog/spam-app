@@ -156,7 +156,10 @@ document.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preven
 
 let provider = store.get("provider", "biglobe");
 const data = {};            // サービス -> {checked_at, items, error}
-const selected = new Set(); // いま開いているタブで選ばれている uid
+// 選択はタブ（サービス）ごとに別々に覚える
+const sels = {}, known = {};  // サービス -> 選ばれている uid / 一度でも表示した uid
+PROVIDERS.forEach(q => { sels[q] = new Set(); known[q] = new Set(); });
+let selected = sels[provider]; // いま開いているタブで選ばれている uid
 const banners = {};         // サービス -> {html, cls}（タブごとのお知らせ）
 // 実行中の処理はサービスごとに持つ: {kind, uids, runId, since}
 const jobs = store.get("jobs", {});
@@ -165,6 +168,12 @@ const saveJobs = () => store.set("jobs", jobs);
 
 // 候補は最初から全部チェック済みにする
 function selectAll() { selected.clear(); (data[provider]?.items || []).forEach(m => selected.add(m.uid)); }
+// 一覧を読み直したとき: 新しく出てきた候補はチェック済みにし、外したチェックはそのまま残す
+function syncSel(p) {
+  const ids = new Set((data[p]?.items || []).map(m => m.uid));
+  for (const u of [...sels[p]]) if (!ids.has(u)) sels[p].delete(u);
+  for (const u of ids) if (!known[p].has(u)) { known[p].add(u); sels[p].add(u); }
+}
 
 // ---------- GitHub API ----------
 async function gh(path, opts = {}) {
@@ -303,7 +312,7 @@ async function start(p, kind, uids = []) {
     const {runId, since} = await dispatch(inputs);
     jobs[p] = {kind, uids, runId, since};
     saveJobs();
-    if (kind === "delete" && p === provider) uids.forEach(u => selected.delete(u));
+    if (kind === "delete") uids.forEach(u => sels[p].delete(u));
     render();
     watch(p);
   } catch (e) { showError(p, e); }
@@ -326,7 +335,7 @@ async function watch(p) {
         const ok = run.conclusion === "success", kind = job.kind, n = job.uids.length;
         delete jobs[p]; saveJobs();
         await loadList(p);
-        if (p === provider) selectAll();
+        syncSel(p);
         const err = data[p]?.error;
         if (ok && !err) banner(p, kind === "delete" ? `${n}件を削除しました。` : "チェックが完了しました。");
         else if (err) banner(p, `${kind === "delete" ? "削除できませんでした。" : ""}${esc(errorTitle(p, err))}。`, "err");
@@ -357,9 +366,9 @@ const scrollPos = {};  // タブごとのスクロール位置
 for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", async () => {
   if (provider === b.dataset.p) return;
   scrollPos[provider] = window.scrollY;  // 今のタブのスクロール位置を覚えておく
-  provider = b.dataset.p; store.set("provider", provider); selectAll(); render();
+  provider = b.dataset.p; store.set("provider", provider); selected = sels[provider]; render();
   window.scrollTo(0, scrollPos[provider] || 0);  // 切り替え先のタブの位置に戻す
-  if (!data[provider]) { try { await loadList(provider); selectAll(); render(); window.scrollTo(0, scrollPos[provider] || 0); } catch (e) { showError(provider, e); } }
+  if (!data[provider]) { try { await loadList(provider); syncSel(provider); render(); window.scrollTo(0, scrollPos[provider] || 0); } catch (e) { showError(provider, e); } }
 });
 $("checkBtn").addEventListener("click", () => start(provider, "list"));
 $("delBtn").addEventListener("click", () => {
@@ -391,13 +400,13 @@ document.addEventListener("visibilitychange", () => {
 });
 
 async function refresh() {
-  try { await loadList(provider); selectAll(); render(); } catch (e) { showError(provider, e); }
+  try { await loadList(provider); syncSel(provider); render(); } catch (e) { showError(provider, e); }
 }
 async function boot() {
   render();
   if (!store.get("token", "")) { $("checked").textContent = "設定が必要です"; openSettings(); return; }
   await Promise.all(PROVIDERS.map(p => loadList(p).catch(e => showError(p, e))));
-  selectAll();
+  PROVIDERS.forEach(syncSel);
   render();
   PROVIDERS.forEach(q => { if (jobs[q]) watch(q); });
 }

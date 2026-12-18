@@ -222,12 +222,14 @@ function when(iso) {
 function errorTitle(p, code) {
   return {not_configured: `${NAMES[p]}のユーザー名とパスワードが未登録です`,
           login_failed: `${NAMES[p]}にログインできませんでした`,
-          connect_failed: `${NAMES[p]}のメールサーバーにつながりませんでした`}[code] || `${NAMES[p]}のチェック中に問題が起きました`;
+          connect_failed: `${NAMES[p]}のメールサーバーにつながりませんでした`,
+          bad_characters: `${NAMES[p]}のユーザー名かパスワードに使えない文字が入っています`}[code] || `${NAMES[p]}のチェック中に問題が起きました`;
 }
 function errorHelp(p, code) {
   const key = `<code>${p.toUpperCase()}_USER</code> と <code>${p.toUpperCase()}_PASSWORD</code>`;
   return {not_configured: `GitHub の Mail リポジトリの Settings → Secrets and variables → Actions に ${key} を登録してから、「今すぐチェック」を押してください。`,
           login_failed: `ユーザー名かパスワードが違うようです。GitHub の Secrets に登録した ${key} を確認してください。`,
+          bad_characters: `全角文字や、iPhone が自動で変えた記号（” など）が入っているようです。GitHub の Secrets の ${key} を入れ直してください。記号を入力するときは、設定 → 一般 → キーボード →「スマート句読点」をオフにすると確実です。`,
           connect_failed: `メールサーバーが、GitHub（海外）からの接続を受け付けていない可能性があります。時間をおいてもう一度試しても同じなら、Claude に相談してください。`}[code]
          || "しばらくしてからもう一度「今すぐチェック」を押してください。";
 }

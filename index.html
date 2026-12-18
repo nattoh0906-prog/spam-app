@@ -218,6 +218,20 @@ function when(iso) {
   return (d.getMonth() + 1) + "/" + d.getDate();
 }
 
+// 失敗の種類ごとの説明
+function errorTitle(p, code) {
+  return {not_configured: `${NAMES[p]}のユーザー名とパスワードが未登録です`,
+          login_failed: `${NAMES[p]}にログインできませんでした`,
+          connect_failed: `${NAMES[p]}のメールサーバーにつながりませんでした`}[code] || `${NAMES[p]}のチェック中に問題が起きました`;
+}
+function errorHelp(p, code) {
+  const key = `<code>${p.toUpperCase()}_USER</code> と <code>${p.toUpperCase()}_PASSWORD</code>`;
+  return {not_configured: `GitHub の Mail リポジトリの Settings → Secrets and variables → Actions に ${key} を登録してから、「今すぐチェック」を押してください。`,
+          login_failed: `ユーザー名かパスワードが違うようです。GitHub の Secrets に登録した ${key} を確認してください。`,
+          connect_failed: `メールサーバーが、GitHub（海外）からの接続を受け付けていない可能性があります。時間をおいてもう一度試しても同じなら、Claude に相談してください。`}[code]
+         || "しばらくしてからもう一度「今すぐチェック」を押してください。";
+}
+
 function banner(html, cls = "") { $("banner").innerHTML = html ? `<div class="banner ${cls}">${html}</div>` : ""; }
 
 function render() {
@@ -227,13 +241,13 @@ function render() {
     badge.hidden = !n; badge.textContent = n;
   }
   const d = data[provider];
-  $("checked").textContent = !d ? "読み込み中…" : d.error ? "未設定" : d.checked_at ? "最終チェック：" + when(d.checked_at) : "まだチェックしていません";
+  $("checked").textContent = !d ? "読み込み中…" : d.error === "not_configured" ? "未設定" : d.error ? "前回のチェックは失敗" : d.checked_at ? "最終チェック：" + when(d.checked_at) : "まだチェックしていません";
   const busy = job && job.provider === provider;
   $("checkBtn").disabled = !!busy;
   const goneSet = new Set(busy && job.kind === "delete" ? job.uids : []);
   if (!d) { $("list").innerHTML = ""; }
-  else if (d.error === "not_configured") {
-    $("list").innerHTML = `<div class="empty"><b>${NAMES[provider]}のユーザー名とパスワードが未登録です</b>GitHub の Mail リポジトリの Settings → Secrets and variables → Actions に<br><code>${provider.toUpperCase()}_USER</code> と <code>${provider.toUpperCase()}_PASSWORD</code> を登録してから、「今すぐチェック」を押してください。</div>`;
+  else if (d.error) {
+    $("list").innerHTML = `<div class="empty"><b>${esc(errorTitle(provider, d.error))}</b>${errorHelp(provider, d.error)}</div>`;
   }
   else if (!d.items.length) {
     $("list").innerHTML = `<div class="empty"><b>迷惑メールは見つかりませんでした</b>${d.checked_at ? "直近30日分をチェック済みです。" : "「今すぐチェック」を押してください。"}</div>`;
@@ -298,9 +312,11 @@ async function watch() {
         await loadList(p);
         if (p === provider) selectAll();
         render();
+        const err = data[p]?.error;
         if (p !== provider) banner("");
-        else if (ok) banner(kind === "delete" ? `${n}件を削除しました。` : data[p]?.error ? "" : "チェックが終わりました。");
-        else banner(`うまくいきませんでした（${esc(run.conclusion)}）。<a href="${esc(run.html_url)}" target="_blank" rel="noopener">GitHub で詳しく見る</a>`, "err");
+        else if (ok && !err) banner(kind === "delete" ? `${n}件を削除しました。` : "チェックが終わりました。");
+        else if (err) banner(`${kind === "delete" ? "削除できませんでした。" : ""}${esc(errorTitle(p, err))}。`, "err");
+        else banner(`${kind === "delete" ? "削除" : "チェック"}の途中でエラーが起きました。もう一度試しても同じなら、<a href="${esc(run.html_url)}" target="_blank" rel="noopener">GitHub の記録</a>を Claude に見せてください。`, "err");
         return;
       }
       if (Date.now() - job.since > 15 * 60 * 1000) break;

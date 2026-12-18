@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>迷惑メール掃除</title>
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="迷惑メール">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f5f7,#121418);--card:light-dark(#fff,#1c1f25);--ink:light-dark(#16181d,#eceef2);
+ --sub:light-dark(#5d6470,#9aa1ad);--line:light-dark(#e3e6eb,#2c3038);--accent:#e5483d;--accent-ink:#fff;
+ --sel:light-dark(#fff1ef,#3a2120);--ok:light-dark(#0f766e,#5eead4);--chip:light-dark(#fde7e4,#4a2422);--chip-ink:light-dark(#b42318,#ffb4ab)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+ -webkit-tap-highlight-color:transparent;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;cursor:pointer}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+.top{display:flex;align-items:center;gap:8px}
+h1{font-size:22px;line-height:1.2;margin:0;flex:1}
+.icon-btn{border:0;background:none;width:44px;height:44px;border-radius:22px;display:grid;place-items:center}
+.icon-btn:active{background:var(--line)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:12px;padding:3px;margin-top:10px}
+.tabs button{border:0;background:none;padding:9px 0;border-radius:9px;font-weight:600;color:var(--sub);min-height:40px}
+.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tabs .n{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--accent);color:#fff;font-size:12px;line-height:20px}
+.meta{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--sub)}
+.meta span{flex:1}
+.check-btn{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 14px;font-size:14px;font-weight:600;min-height:36px}
+main{max-width:720px;margin:0 auto;padding:12px 12px 0}
+.banner{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px}
+.banner.err{border-color:var(--accent);color:var(--chip-ink)}
+.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--accent);animation:sp 1s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.mail{display:flex;gap:12px;background:var(--card);border:1.5px solid transparent;border-radius:16px;padding:14px;margin-bottom:10px;width:100%;text-align:left;align-items:flex-start}
+.mail[aria-pressed=true]{background:var(--sel);border-color:var(--accent)}
+.mail.gone{opacity:.45;pointer-events:none}
+.box{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;margin-top:2px}
+.mail[aria-pressed=true] .box{background:var(--accent);border-color:var(--accent)}
+.box svg{opacity:0}.mail[aria-pressed=true] .box svg{opacity:1}
+.body{flex:1;display:block}
+.body>span{display:block}
+[hidden]{display:none!important}
+.body>.row1{display:flex;gap:8px;align-items:baseline}
+.from{font-weight:700;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.date{font-size:13px;color:var(--sub);flex:none}
+.addr{font-size:13px;color:var(--sub);overflow-wrap:anywhere}
+.subj{margin-top:4px;font-size:15px}
+.body>.why{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.why span{background:var(--chip);color:var(--chip-ink);border-radius:8px;padding:2px 8px;font-size:12.5px;line-height:1.6}
+.empty{text-align:center;color:var(--sub);padding:56px 16px}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+footer{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center}
+footer .all{border:0;background:none;color:var(--sub);font-weight:600;padding:0 6px;min-height:48px}
+.del{flex:1;border:0;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:17px;border-radius:14px;min-height:52px}
+.del:disabled{background:var(--line);color:var(--sub)}
+dialog{border:0;border-radius:20px;padding:0;width:min(92vw,440px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:20px}
+.dlg h2{margin:0 0 8px;font-size:20px}
+.dlg p{margin:0 0 12px;color:var(--sub);font-size:14px}
+.dlg ul{margin:0 0 16px;padding-left:18px;max-height:40vh;overflow:auto;font-size:14px}
+.btns{display:flex;gap:10px}
+.btns button{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700}
+.btns .go{background:var(--accent);border-color:var(--accent);color:#fff}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+input{width:100%;font:16px/1.4 inherit;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.steps{font-size:14px;color:var(--sub);padding-left:20px;margin:6px 0 0}
+.steps li{margin-bottom:4px}
+a{color:var(--ok)}
+code{font-size:13px;background:var(--bg);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>
+ <div class="top">
+  <h1>迷惑メール掃除</h1>
+  <button class="icon-btn" id="settingsBtn" aria-label="設定">
+   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+  </button>
+ </div>
+ <div class="tabs" role="tablist">
+  <button role="tab" id="tab-biglobe" data-p="biglobe" aria-selected="true">BIGLOBE<span class="n" hidden></span></button>
+  <button role="tab" id="tab-softbank" data-p="softbank" aria-selected="false">ソフトバンク<span class="n" hidden></span></button>
+ </div>
+ <div class="meta"><span id="checked">読み込み中…</span><button class="check-btn" id="checkBtn">今すぐチェック</button></div>
+</header>
+
+<main>
+ <div id="banner"></div>
+ <div id="list"></div>
+</main>
+
+<footer>
+ <button class="all" id="allBtn">すべて選択</button>
+ <button class="del" id="delBtn" disabled>選んでください</button>
+</footer>
+
+<dialog id="confirmDlg">
+ <div class="dlg">
+  <h2 id="confirmTitle"></h2>
+  <p>削除したメールは元に戻せません。</p>
+  <ul id="confirmList"></ul>
+  <div class="btns"><button id="cancelBtn">やめる</button><button class="go" id="goBtn">削除する</button></div>
+ </div>
+</dialog>
+
+<dialog id="setDlg">
+ <form class="dlg" id="setForm">
+  <h2>最初の設定</h2>
+  <p>このアプリは GitHub の仕組みを使ってメールを確認・削除します。GitHub の「アクセス トークン」を 1 回だけ入れてください。トークンはこの iPhone の中にだけ保存されます。</p>
+  <ol class="steps">
+   <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">トークン作成ページ</a>を開く</li>
+   <li>名前は「spam-app」、期限は好きな長さ</li>
+   <li>Repository access で <b>Only select repositories</b> → <code>Mail</code></li>
+   <li>Permissions で <b>Actions: Read and write</b>、<b>Contents: Read-only</b></li>
+   <li>Generate token を押して、出てきた文字列をコピー</li>
+  </ol>
+  <label for="tokenIn">トークン</label>
+  <input id="tokenIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…">
+  <label for="repoIn">リポジトリ</label>
+  <input id="repoIn" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="btns" style="margin-top:16px"><button type="button" id="setCancel">閉じる</button><button class="go" type="submit">保存</button></div>
+ </form>
+</dialog>
+
+<script>
+{
+const DEFAULT_REPO = "nattoh0906-prog/Mail";
+const WF = "review-spam.yml";
+const NAMES = {biglobe: "BIGLOBE", softbank: "ソフトバンク"};
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("spamapp." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("spamapp." + k, JSON.stringify(v)); } catch {} }
+};
+
+let provider = store.get("provider", "biglobe");
+const data = {};            // provider -> {checked_at, items}
+const selected = new Set(); // uid
+let job = store.get("job", null); // {provider, kind, uids, runId, since}
+
+// ---------- GitHub API ----------
+async function gh(path, opts = {}) {
+  const token = store.get("token", "");
+  if (!token) throw Object.assign(new Error("トークンが設定されていません"), {status: 401});
+  const res = await fetch("https://api.github.com" + path, {
+    ...opts,
+    headers: {"Authorization": "Bearer " + token, "Accept": opts.accept || "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28", ...(opts.body ? {"Content-Type": "application/json"} : {})}
+  });
+  if (!res.ok) {
+    let msg = "";
+    try { msg = (await res.json()).message || ""; } catch {}
+    throw Object.assign(new Error(msg || ("HTTP " + res.status)), {status: res.status});
+  }
+  return res.status === 204 ? null : (opts.accept === "raw" ? res.text() : res.json());
+}
+const repo = () => store.get("repo", DEFAULT_REPO);
+
+async function loadList(p) {
+  try {
+    const text = await gh(`/repos/${repo()}/contents/candidates/${p}.json?ref=data&t=${Date.now()}`,
+                          {accept: "application/vnd.github.raw+json"});
+    data[p] = typeof text === "string" ? JSON.parse(text) : text;
+  } catch (e) {
+    if (e.status === 404) data[p] = {checked_at: null, items: []};
+    else throw e;
+  }
+}
+
+async function dispatch(inputs) {
+  const since = Date.now();
+  const url = `/repos/${repo()}/actions/workflows/${WF}/dispatches`;
+  let r;
+  try {
+    r = await gh(url, {method: "POST", body: JSON.stringify({ref: "main", inputs, return_run_details: true})});
+  } catch (e) {
+    if (e.status !== 422) throw e;  // 古い API では return_run_details が使えないので外して再送
+    r = await gh(url, {method: "POST", body: JSON.stringify({ref: "main", inputs})});
+  }
+  return {runId: r && r.workflow_run_id || null, since};
+}
+
+async function findRun(since) {
+  const r = await gh(`/repos/${repo()}/actions/workflows/${WF}/runs?event=workflow_dispatch&per_page=10`);
+  const runs = r.workflow_runs.filter(x => new Date(x.created_at).getTime() >= since - 15000);
+  runs.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  return runs[0] || null;
+}
+
+// ---------- 画面 ----------
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const check = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+
+function when(iso) {
+  if (!iso) return "";
+  const d = new Date(iso), now = new Date();
+  const hm = d.getHours() + ":" + String(d.getMinutes()).padStart(2, "0");
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((day - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  if (diff === 0) return "今日 " + hm;
+  if (diff === 1) return "昨日 " + hm;
+  return (d.getMonth() + 1) + "/" + d.getDate();
+}
+
+function banner(html, cls = "") { $("banner").innerHTML = html ? `<div class="banner ${cls}">${html}</div>` : ""; }
+
+function render() {
+  for (const b of document.querySelectorAll(".tabs button")) {
+    const p = b.dataset.p, n = data[p]?.items?.length || 0, badge = b.querySelector(".n");
+    b.setAttribute("aria-selected", p === provider);
+    badge.hidden = !n; badge.textContent = n;
+  }
+  const d = data[provider];
+  $("checked").textContent = !d ? "読み込み中…" : d.checked_at ? "最終チェック：" + when(d.checked_at) : "まだチェックしていません";
+  const busy = job && job.provider === provider;
+  $("checkBtn").disabled = !!busy;
+  const goneSet = new Set(busy && job.kind === "delete" ? job.uids : []);
+  if (!d) { $("list").innerHTML = ""; }
+  else if (!d.items.length) {
+    $("list").innerHTML = `<div class="empty"><b>迷惑メールは見つかりませんでした</b>${d.checked_at ? "直近30日分をチェック済みです。" : "「今すぐチェック」を押してください。"}</div>`;
+  } else {
+    $("list").innerHTML = d.items.map(m => `
+      <button class="mail${goneSet.has(m.uid) ? " gone" : ""}" data-uid="${esc(m.uid)}" aria-pressed="${selected.has(m.uid)}">
+        <span class="box">${check}</span>
+        <span class="body">
+          <span class="row1"><span class="from">${esc(m.name || m.address)}</span><span class="date">${esc(when(m.date))}</span></span>
+          <span class="addr">${esc(m.address)}</span>
+          <span class="subj">${esc(m.subject || "（件名なし）")}</span>
+          <span class="why">${m.reasons.slice(0, 3).map(r => `<span>${esc(r)}</span>`).join("")}</span>
+        </span>
+      </button>`).join("");
+  }
+  const n = [...selected].filter(u => d?.items.some(m => m.uid === u)).length;
+  $("delBtn").disabled = !n || !!busy;
+  $("delBtn").textContent = busy && job.kind === "delete" ? "削除しています…" : n ? `${n}件を削除` : "選んでください";
+  const all = d?.items.length && d.items.every(m => selected.has(m.uid));
+  $("allBtn").textContent = all ? "選択を解除" : "すべて選択";
+  $("allBtn").disabled = !d?.items.length || !!busy;
+}
+
+function showError(e) {
+  if (e.status === 401) { banner("トークンが正しくないか、期限が切れています。右上の設定から入れ直してください。", "err"); return; }
+  if (e.status === 403 || e.status === 404) { banner("GitHub に操作を断られました。トークンの権限（Actions: Read and write、Contents: Read-only、対象リポジトリ Mail）を確認してください。<br><small>" + esc(e.message) + "</small>", "err"); return; }
+  banner("うまくいきませんでした：" + esc(e.message || e) + "（電波を確認して、もう一度お試しください）", "err");
+}
+
+// ---------- 実行と待ち合わせ ----------
+async function start(kind, uids = []) {
+  const p = provider;
+  try {
+    banner(`<span class="spin"></span>${kind === "delete" ? "削除を始めています…" : "チェックを始めています…"}`);
+    const inputs = {provider: p, action: kind === "delete" ? "delete" : "list", uids: uids.join(","), days: "30"};
+    const {runId, since} = await dispatch(inputs);
+    job = {provider: p, kind, uids, runId, since};
+    store.set("job", job);
+    if (kind === "delete") uids.forEach(u => selected.delete(u));
+    render();
+    watch();
+  } catch (e) { showError(e); }
+}
+
+let watching = false;
+async function watch() {
+  if (!job || watching) return;
+  watching = true;
+  const label = job.kind === "delete" ? `${job.uids.length}件を削除しています` : `${NAMES[job.provider]}をチェックしています`;
+  try {
+    for (let i = 0; i < 120 && job; i++) {
+      const sec = Math.round((Date.now() - job.since) / 1000);
+      banner(`<span class="spin"></span><span>${label}…（${sec}秒）<br><small>ふつう1〜2分かかります。アプリを閉じても続きます。</small></span>`);
+      let run = null;
+      if (job.runId) run = await gh(`/repos/${repo()}/actions/runs/${job.runId}`);
+      else { run = await findRun(job.since); if (run) { job.runId = run.id; store.set("job", job); } }
+      if (run && run.status === "completed") {
+        const p = job.provider, ok = run.conclusion === "success", kind = job.kind, n = job.uids.length;
+        job = null; store.set("job", null);
+        await loadList(p);
+        render();
+        if (ok) banner(kind === "delete" ? `${n}件を削除しました。` : "チェックが終わりました。");
+        else banner(`うまくいきませんでした（${esc(run.conclusion)}）。<a href="${esc(run.html_url)}" target="_blank" rel="noopener">GitHub で詳しく見る</a>`, "err");
+        return;
+      }
+      if (Date.now() - job.since > 15 * 60 * 1000) break;
+      await new Promise(r => setTimeout(r, 5000));
+    }
+    if (job) { banner("時間がかかっています。しばらくしてからアプリを開き直してください。", "err"); }
+  } catch (e) { showError(e); }
+  finally { watching = false; }
+}
+
+// ---------- 操作 ----------
+$("list").addEventListener("click", e => {
+  const b = e.target.closest(".mail"); if (!b) return;
+  const u = b.dataset.uid;
+  selected.has(u) ? selected.delete(u) : selected.add(u);
+  b.setAttribute("aria-pressed", selected.has(u));
+  render();
+});
+$("allBtn").addEventListener("click", () => {
+  const items = data[provider]?.items || [];
+  const all = items.every(m => selected.has(m.uid));
+  items.forEach(m => all ? selected.delete(m.uid) : selected.add(m.uid));
+  render();
+});
+for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", async () => {
+  provider = b.dataset.p; store.set("provider", provider); selected.clear(); render();
+  if (!data[provider]) { try { await loadList(provider); render(); } catch (e) { showError(e); } }
+});
+$("checkBtn").addEventListener("click", () => start("list"));
+$("delBtn").addEventListener("click", () => {
+  const items = (data[provider]?.items || []).filter(m => selected.has(m.uid));
+  if (!items.length) return;
+  $("confirmTitle").textContent = `${NAMES[provider]}のメール ${items.length}件を削除しますか？`;
+  $("confirmList").innerHTML = items.map(m => `<li>${esc(m.name || m.address)}：${esc(m.subject)}</li>`).join("");
+  $("confirmDlg").showModal();
+});
+$("cancelBtn").addEventListener("click", () => $("confirmDlg").close());
+$("goBtn").addEventListener("click", () => {
+  $("confirmDlg").close();
+  const uids = (data[provider]?.items || []).filter(m => selected.has(m.uid)).map(m => m.uid);
+  start("delete", uids);
+});
+function openSettings() { $("tokenIn").value = ""; $("tokenIn").placeholder = store.get("token", "") ? "設定済み（変えるときだけ入力）" : "github_pat_…"; $("repoIn").value = repo(); $("setDlg").showModal(); }
+$("settingsBtn").addEventListener("click", openSettings);
+$("setCancel").addEventListener("click", () => $("setDlg").close());
+$("setForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const t = $("tokenIn").value.trim(); if (t) store.set("token", t);
+  const r = $("repoIn").value.trim(); if (r) store.set("repo", r);
+  $("setDlg").close(); banner(""); await boot();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (job) watch(); else refresh(); } });
+
+async function refresh() {
+  try { await loadList(provider); render(); } catch (e) { showError(e); }
+}
+async function boot() {
+  render();
+  if (!store.get("token", "")) { $("checked").textContent = "設定が必要です"; openSettings(); return; }
+  try {
+    await Promise.all(["biglobe", "softbank"].map(p => loadList(p).catch(e => { if (p === provider) throw e; })));
+    render();
+    if (job) watch();
+  } catch (e) { render(); showError(e); }
+}
+boot();
+}
+</script>
+</body>
+</html>

@@ -261,7 +261,7 @@ function banner(p, html, cls = "") { banners[p] = html ? {html, cls} : null; sho
 function showBanner() { const b = banners[provider]; $("banner").innerHTML = b ? `<div class="banner ${b.cls}">${b.html}</div>` : ""; }
 
 // 理由のうち大事なところを太字にする（「」の中の名前や文句、なければ要点の言葉）
-const REASON_KEYS = /(認証に失敗|でたらめな文字列|見えない文字|個人名のようなアドレス|使い捨てのような送信元|全角や数字で崩して|別のドメイン名|&lt; &gt; で囲んでいる|IP アドレス直|短縮 URL|怪しいドメイン|返信先が別ドメイン|表示名のアドレス|迷惑メールと判定済み|配送の連絡を名乗る)/;
+const REASON_KEYS = /(認証に失敗|でたらめな文字列|見えない文字|個人名のようなアドレス|使い捨てのような送信元|全角や数字で崩して|別のドメイン名|&lt; &gt; で囲んでいる|IP アドレス直|短縮 URL|怪しいドメイン|返信先が別ドメイン|表示名のアドレス|迷惑メールと判定済み|配送の連絡を名乗る|と偽装|特殊な文字|大量に埋め込んでいる|認証がない)/;
 function reasonHtml(r) {
   const h = esc(r);
   if (h.includes("「")) return h.replace(/「([^」]+)」/g, "「<b>$1</b>」");

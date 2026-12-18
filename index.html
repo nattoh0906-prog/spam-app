@@ -235,15 +235,15 @@ function errorTitle(p, code) {
   return {not_configured: `${NAMES[p]}のユーザー名とパスワードが未登録です`,
           login_failed: `${NAMES[p]}にログインできませんでした`,
           connect_failed: `${NAMES[p]}のメールサーバーにつながりませんでした`,
-          bad_characters: `${NAMES[p]}のユーザー名かパスワードに使えない文字が入っています`}[code] || `${NAMES[p]}のチェック中に問題が起きました`;
+          bad_characters: `${NAMES[p]}のユーザー名またはパスワードに使用できない文字が含まれています`}[code] || `${NAMES[p]}のチェック中にエラーが発生しました`;
 }
 function errorHelp(p, code) {
   const key = `<code>${p.toUpperCase()}_USER</code> と <code>${p.toUpperCase()}_PASSWORD</code>`;
   return {not_configured: `GitHub の Mail リポジトリの Settings → Secrets and variables → Actions に ${key} を登録してから、「今すぐチェック」を押してください。`,
-          login_failed: `ユーザー名かパスワードが違うようです。GitHub の Secrets に登録した ${key} を確認してください。`,
-          bad_characters: `全角文字や、iPhone が自動で変えた記号（” など）が入っているようです。GitHub の Secrets の ${key} を入れ直してください。記号を入力するときは、設定 → 一般 → キーボード →「スマート句読点」をオフにすると確実です。`,
-          connect_failed: `メールサーバーが、GitHub（海外）からの接続を受け付けていない可能性があります。時間をおいてもう一度試しても同じなら、Claude に相談してください。`}[code]
-         || "しばらくしてからもう一度「今すぐチェック」を押してください。";
+          login_failed: `ユーザー名またはパスワードが正しくありません。GitHub の Secrets に登録した ${key} を確認してください。`,
+          bad_characters: `全角文字や、iPhone の自動変換による記号（” など）が含まれています。GitHub の Secrets の ${key} を入れ直してください。記号を入力するときは、設定 → 一般 → キーボード →「スマート句読点」をオフにすると確実です。`,
+          connect_failed: `メールサーバーが GitHub（海外）からの接続を受け付けていない可能性があります。時間をおいても接続できない場合は、Claude にご相談ください。`}[code]
+         || "しばらく経ってから、もう一度「今すぐチェック」を押してください。";
 }
 
 // お知らせはタブごとに持ち、開いているタブの分だけ表示する
@@ -258,7 +258,7 @@ function render() {
   }
   showBanner();
   const d = data[provider], job = jobs[provider], busy = !!job;
-  $("checked").textContent = !d ? "読み込み中…" : d.error === "not_configured" ? "未設定" : d.error ? "前回のチェックは失敗" : d.checked_at ? "最終チェック：" + when(d.checked_at) : "まだチェックしていません";
+  $("checked").textContent = !d ? "読み込み中…" : d.error === "not_configured" ? "未設定" : d.error ? "前回のチェックに失敗しました" : d.checked_at ? "最終チェック：" + when(d.checked_at) : "まだチェックしていません";
   $("checkBtn").disabled = busy;
   const goneSet = new Set(job && job.kind === "delete" ? job.uids : []);
   if (!d) { $("list").innerHTML = ""; }
@@ -282,7 +282,7 @@ function render() {
   const total = d && !d.error ? d.items.length : 0;
   const n = total ? d.items.filter(m => selected.has(m.uid)).length : 0;
   $("delBtn").disabled = !n || busy;
-  $("delBtn").textContent = job?.kind === "delete" ? "削除しています…" : job ? "チェックしています…" : n ? `${n}件を削除` : "選んでください";
+  $("delBtn").textContent = job?.kind === "delete" ? "削除中…" : job ? "チェック中…" : n ? `${n}件を削除` : "メールを選択してください";
   $("bar").hidden = !total;
   $("selInfo").textContent = `${total}件中 ${n}件を選択中`;
   $("selAll").disabled = busy || n === total;
@@ -290,15 +290,15 @@ function render() {
 }
 
 function showError(p, e) {
-  if (e.status === 401) { PROVIDERS.forEach(q => banner(q, "トークンが正しくないか、期限が切れています。右上の設定から入れ直してください。", "err")); return; }
-  if (e.status === 403 || e.status === 404) { banner(p, "GitHub に操作を断られました。トークンの権限（Actions: Read and write、Contents: Read-only、対象リポジトリ Mail）を確認してください。<br><small>" + esc(e.message) + "</small>", "err"); return; }
-  banner(p, "GitHub につながりませんでした。電波を確認して、もう一度お試しください。<br><small>" + esc(e.message || e) + "</small>", "err");
+  if (e.status === 401) { PROVIDERS.forEach(q => banner(q, "トークンが正しくないか、有効期限が切れています。右上の設定から入力し直してください。", "err")); return; }
+  if (e.status === 403 || e.status === 404) { banner(p, "GitHub で操作が許可されませんでした。トークンの権限（Actions: Read and write、Contents: Read-only、対象リポジトリ Mail）を確認してください。<br><small>" + esc(e.message) + "</small>", "err"); return; }
+  banner(p, "GitHub に接続できませんでした。通信環境を確認して、もう一度お試しください。<br><small>" + esc(e.message || e) + "</small>", "err");
 }
 
 // ---------- 実行と待ち合わせ ----------
 async function start(p, kind, uids = []) {
   try {
-    banner(p, `<span class="spin"></span>${kind === "delete" ? "削除を始めています…" : "チェックを始めています…"}`);
+    banner(p, `<span class="spin"></span>${kind === "delete" ? "削除を開始しています…" : "チェックを開始しています…"}`);
     const inputs = {provider: p, action: kind === "delete" ? "delete" : "list", uids: uids.join(","), days: "30"};
     const {runId, since} = await dispatch(inputs);
     jobs[p] = {kind, uids, runId, since};
@@ -314,11 +314,11 @@ async function watch(p) {
   const job = jobs[p];
   if (!job || watching.has(p)) return;
   watching.add(p);
-  const label = job.kind === "delete" ? `${job.uids.length}件を削除しています` : "チェックしています";
+  const label = job.kind === "delete" ? `${job.uids.length}件を削除中` : "チェック中";
   try {
     while (jobs[p]) {
       const sec = Math.round((Date.now() - job.since) / 1000);
-      banner(p, `<span class="spin"></span><span>${label}…（${sec}秒）<br><small>ふつう1〜2分かかります。アプリを閉じても続きます。</small></span>`);
+      banner(p, `<span class="spin"></span><span>${label}…（${sec}秒経過）<br><small>完了まで1〜2分ほどかかります。アプリを閉じても処理は続きます。</small></span>`);
       let run = null;
       if (job.runId) run = await gh(`/repos/${repo()}/actions/runs/${job.runId}`);
       else { run = await findRun(p, job.since); if (run) { job.runId = run.id; saveJobs(); } }
@@ -328,14 +328,14 @@ async function watch(p) {
         await loadList(p);
         if (p === provider) selectAll();
         const err = data[p]?.error;
-        if (ok && !err) banner(p, kind === "delete" ? `${n}件を削除しました。` : "チェックが終わりました。");
+        if (ok && !err) banner(p, kind === "delete" ? `${n}件を削除しました。` : "チェックが完了しました。");
         else if (err) banner(p, `${kind === "delete" ? "削除できませんでした。" : ""}${esc(errorTitle(p, err))}。`, "err");
-        else banner(p, `${kind === "delete" ? "削除" : "チェック"}の途中でエラーが起きました。もう一度試しても同じなら、<a href="${esc(run.html_url)}" target="_blank" rel="noopener">GitHub の記録</a>を Claude に見せてください。`, "err");
+        else banner(p, `${kind === "delete" ? "削除" : "チェック"}中にエラーが発生しました。再度試しても解決しない場合は、<a href="${esc(run.html_url)}" target="_blank" rel="noopener">GitHub の記録</a>を Claude にお送りください。`, "err");
         render();
         return;
       }
       if (Date.now() - job.since > 15 * 60 * 1000) {
-        banner(p, "時間がかかっています。しばらくしてからアプリを開き直してください。", "err");
+        banner(p, "処理に時間がかかっています。しばらく経ってから、アプリを開き直してください。", "err");
         return;
       }
       await new Promise(r => setTimeout(r, 5000));

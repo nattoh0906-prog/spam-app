@@ -42,7 +42,7 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 0}
 .spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--accent);animation:sp 1s linear infinite;flex:none}
 @keyframes sp{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
-.mail{display:flex;gap:12px;background:var(--card);border:1.5px solid transparent;border-radius:16px;padding:14px;margin-bottom:10px;width:100%;text-align:left;align-items:flex-start}
+.mail{display:flex;gap:12px;background:var(--card);border:1.5px solid transparent;border-radius:16px;padding:12px 14px;margin-bottom:8px;width:100%;text-align:left;align-items:flex-start}
 .mail[aria-pressed=true]{background:var(--sel);border-color:var(--accent)}
 .mail.gone{opacity:.45;pointer-events:none}
 .box{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;margin-top:2px}
@@ -55,9 +55,9 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 0}
 .from{font-weight:700;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .date{font-size:13px;color:var(--sub);flex:none}
 .addr{font-size:13px;color:var(--sub);overflow-wrap:anywhere}
-.subj{margin-top:4px;font-size:15px}
-.body>.why{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.why span{background:var(--chip);color:var(--chip-ink);border-radius:8px;padding:2px 8px;font-size:12.5px;line-height:1.6}
+.subj{margin-top:2px;font-size:15px;line-height:1.4}
+.body>.why{display:flex;flex-wrap:wrap;gap:3px 4px;margin-top:5px}
+.why span{background:var(--chip);color:var(--chip-ink);border-radius:6px;padding:1px 6px;font-size:12px;line-height:1.45}
 .empty{text-align:center;color:var(--sub);padding:56px 16px}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
 footer{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center}
@@ -275,14 +275,14 @@ function render() {
     $("list").innerHTML = `<div class="empty"><b>${esc(errorTitle(provider, d.error))}</b>${errorHelp(provider, d.error)}</div>`;
   }
   else if (!d.items.length) {
-    $("list").innerHTML = `<div class="empty"><b>迷惑メールは見つかりませんでした</b>${d.checked_at ? "直近30日分をチェック済みです。" : "「今すぐチェック」を押してください。"}</div>`;
+    $("list").innerHTML = `<div class="empty"><b>迷惑メールは見つかりませんでした</b>${d.checked_at ? "直近1年分をチェック済みです。" : "「今すぐチェック」を押してください。"}</div>`;
   } else {
     $("list").innerHTML = d.items.map(m => `
       <button class="mail${goneSet.has(m.uid) ? " gone" : ""}" data-uid="${esc(m.uid)}" aria-pressed="${selected.has(m.uid)}">
         <span class="box">${check}</span>
         <span class="body">
           <span class="row1"><span class="from">${esc(m.name || m.address)}</span><span class="date">${esc(when(m.date))}</span></span>
-          <span class="addr">${esc(m.address)}</span>
+          ${m.name ? `<span class="addr">${esc(m.address)}</span>` : ""}
           <span class="subj">${esc(m.subject || "（件名なし）")}</span>
           <span class="why">${m.reasons.slice(0, 3).map(r => `<span>${esc(r)}</span>`).join("")}</span>
         </span>

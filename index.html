@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>迷惑メール掃除</title>
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
@@ -19,6 +19,8 @@
  --sel:light-dark(#fff1ef,#3a2120);--ok:light-dark(#0f766e,#5eead4);--chip:light-dark(#fde7e4,#4a2422);--chip-ink:light-dark(#b42318,#ffb4ab)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
+html,body,button,input{touch-action:manipulation}
+body{-webkit-text-size-adjust:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
  -webkit-tap-highlight-color:transparent;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 button{font:inherit;color:inherit;cursor:pointer}

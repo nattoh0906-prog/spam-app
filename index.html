@@ -299,7 +299,7 @@ function showError(p, e) {
 async function start(p, kind, uids = []) {
   try {
     banner(p, `<span class="spin"></span>${kind === "delete" ? "削除を開始しています…" : "チェックを開始しています…"}`);
-    const inputs = {provider: p, action: kind === "delete" ? "delete" : "list", uids: uids.join(","), days: "30"};
+    const inputs = {provider: p, action: kind === "delete" ? "delete" : "list", uids: uids.join(","), days: "365"};
     const {runId, since} = await dispatch(inputs);
     jobs[p] = {kind, uids, runId, since};
     saveJobs();

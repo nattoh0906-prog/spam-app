@@ -222,11 +222,14 @@ function render() {
     badge.hidden = !n; badge.textContent = n;
   }
   const d = data[provider];
-  $("checked").textContent = !d ? "読み込み中…" : d.checked_at ? "最終チェック：" + when(d.checked_at) : "まだチェックしていません";
+  $("checked").textContent = !d ? "読み込み中…" : d.error ? "未設定" : d.checked_at ? "最終チェック：" + when(d.checked_at) : "まだチェックしていません";
   const busy = job && job.provider === provider;
   $("checkBtn").disabled = !!busy;
   const goneSet = new Set(busy && job.kind === "delete" ? job.uids : []);
   if (!d) { $("list").innerHTML = ""; }
+  else if (d.error === "not_configured") {
+    $("list").innerHTML = `<div class="empty"><b>${NAMES[provider]}のユーザー名とパスワードが未登録です</b>GitHub の Mail リポジトリの Settings → Secrets and variables → Actions に<br><code>${provider.toUpperCase()}_USER</code> と <code>${provider.toUpperCase()}_PASSWORD</code> を登録してから、「今すぐチェック」を押してください。</div>`;
+  }
   else if (!d.items.length) {
     $("list").innerHTML = `<div class="empty"><b>迷惑メールは見つかりませんでした</b>${d.checked_at ? "直近30日分をチェック済みです。" : "「今すぐチェック」を押してください。"}</div>`;
   } else {
@@ -287,7 +290,8 @@ async function watch() {
         job = null; store.set("job", null);
         await loadList(p);
         render();
-        if (ok) banner(kind === "delete" ? `${n}件を削除しました。` : "チェックが終わりました。");
+        if (p !== provider) banner("");
+        else if (ok) banner(kind === "delete" ? `${n}件を削除しました。` : data[p]?.error ? "" : "チェックが終わりました。");
         else banner(`うまくいきませんでした（${esc(run.conclusion)}）。<a href="${esc(run.html_url)}" target="_blank" rel="noopener">GitHub で詳しく見る</a>`, "err");
         return;
       }
@@ -314,7 +318,8 @@ $("allBtn").addEventListener("click", () => {
   render();
 });
 for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", async () => {
-  provider = b.dataset.p; store.set("provider", provider); selected.clear(); render();
+  provider = b.dataset.p; store.set("provider", provider); selected.clear();
+  if (!job || job.provider === provider) banner(""); render();
   if (!data[provider]) { try { await loadList(provider); render(); } catch (e) { showError(e); } }
 });
 $("checkBtn").addEventListener("click", () => start("list"));

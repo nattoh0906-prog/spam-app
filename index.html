@@ -57,6 +57,7 @@ main{max-width:720px;margin:0 auto;padding:12px 12px 0}
 .addr{font-size:13px;color:var(--sub);overflow-wrap:anywhere}
 .subj{margin-top:2px;font-size:15px;line-height:1.4}
 .body>.why{display:flex;flex-wrap:wrap;gap:3px 4px;margin-top:5px}
+.why b{font-weight:700}
 .why span{background:var(--chip);color:var(--chip-ink);border-radius:6px;padding:1px 6px;font-size:12px;line-height:1.45}
 .empty{text-align:center;color:var(--sub);padding:56px 16px}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
@@ -259,6 +260,14 @@ function errorHelp(p, code) {
 function banner(p, html, cls = "") { banners[p] = html ? {html, cls} : null; showBanner(); }
 function showBanner() { const b = banners[provider]; $("banner").innerHTML = b ? `<div class="banner ${b.cls}">${b.html}</div>` : ""; }
 
+// 理由のうち大事なところを太字にする（「」の中の名前や文句、なければ要点の言葉）
+const REASON_KEYS = /(認証に失敗|でたらめな文字列|見えない文字|個人名のようなアドレス|使い捨てのような送信元|全角や数字で崩して|別のドメイン名|&lt; &gt; で囲んでいる|IP アドレス直|短縮 URL|怪しいドメイン|返信先が別ドメイン|表示名のアドレス|迷惑メールと判定済み|配送の連絡を名乗る)/;
+function reasonHtml(r) {
+  const h = esc(r);
+  if (h.includes("「")) return h.replace(/「([^」]+)」/g, "「<b>$1</b>」");
+  return h.replace(REASON_KEYS, "<b>$1</b>");
+}
+
 function render() {
   for (const b of document.querySelectorAll(".tabs button")) {
     const p = b.dataset.p, n = data[p] && !data[p].error ? data[p].items.length : 0, badge = b.querySelector(".n");
@@ -284,7 +293,7 @@ function render() {
           <span class="row1"><span class="from">${esc(m.name || m.address)}</span><span class="date">${esc(when(m.date))}</span></span>
           ${m.name ? `<span class="addr">${esc(m.address)}</span>` : ""}
           <span class="subj">${esc(m.subject || "（件名なし）")}</span>
-          <span class="why">${m.reasons.slice(0, 3).map(r => `<span>${esc(r)}</span>`).join("")}</span>
+          <span class="why">${m.reasons.slice(0, 3).map(r => `<span>${reasonHtml(r)}</span>`).join("")}</span>
         </span>
       </button>`).join("");
   }

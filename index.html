@@ -95,7 +95,7 @@ code{font-size:13px;background:var(--bg);padding:1px 5px;border-radius:5px;overf
  </div>
  <div class="tabs" role="tablist">
   <button role="tab" id="tab-biglobe" data-p="biglobe" aria-selected="true">BIGLOBE<span class="n" hidden></span></button>
-  <button role="tab" id="tab-softbank" data-p="softbank" aria-selected="false">ソフトバンク<span class="n" hidden></span></button>
+  <button role="tab" id="tab-softbank" data-p="softbank" aria-selected="false">SoftBank<span class="n" hidden></span></button>
  </div>
  <div class="meta"><span id="checked">読み込み中…</span><button class="check-btn" id="checkBtn">今すぐチェック</button></div>
  <div class="bar" id="bar" hidden><span id="selInfo"></span><button id="selAll">全選択</button><button id="selNone">全解除</button></div>
@@ -142,19 +142,29 @@ code{font-size:13px;background:var(--bg);padding:1px 5px;border-radius:5px;overf
 {
 const DEFAULT_REPO = "nattoh0906-prog/Mail";
 const WF = "review-spam.yml";
-const NAMES = {biglobe: "BIGLOBE", softbank: "ソフトバンク"};
+const PROVIDERS = ["biglobe", "softbank"];
+const NAMES = {biglobe: "BIGLOBE", softbank: "SoftBank"};
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d) { try { const v = localStorage.getItem("spamapp." + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("spamapp." + k, JSON.stringify(v)); } catch {} }
 };
 
+// ピンチで拡大・縮小しないようにする（iPhone の Safari は viewport の指定を無視するため）
+for (const t of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(t, e => e.preventDefault(), {passive: false});
+document.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, {passive: false});
+
 let provider = store.get("provider", "biglobe");
-const data = {};            // provider -> {checked_at, items}
-const selected = new Set(); // uid（いま開いているタブのもの）
+const data = {};            // サービス -> {checked_at, items, error}
+const selected = new Set(); // いま開いているタブで選ばれている uid
+const banners = {};         // サービス -> {html, cls}（タブごとのお知らせ）
+// 実行中の処理はサービスごとに持つ: {kind, uids, runId, since}
+const jobs = store.get("jobs", {});
+{ const old = store.get("job", null); if (old && old.provider) { jobs[old.provider] = old; store.set("job", null); store.set("jobs", jobs); } }
+const saveJobs = () => store.set("jobs", jobs);
+
 // 候補は最初から全部チェック済みにする
 function selectAll() { selected.clear(); (data[provider]?.items || []).forEach(m => selected.add(m.uid)); }
-let job = store.get("job", null); // {provider, kind, uids, runId, since}
 
 // ---------- GitHub API ----------
 async function gh(path, opts = {}) {
@@ -170,15 +180,14 @@ async function gh(path, opts = {}) {
     try { msg = (await res.json()).message || ""; } catch {}
     throw Object.assign(new Error(msg || ("HTTP " + res.status)), {status: res.status});
   }
-  return res.status === 204 ? null : (opts.accept === "raw" ? res.text() : res.json());
+  return res.status === 204 ? null : res.json();
 }
 const repo = () => store.get("repo", DEFAULT_REPO);
 
 async function loadList(p) {
   try {
-    const text = await gh(`/repos/${repo()}/contents/candidates/${p}.json?ref=data&t=${Date.now()}`,
-                          {accept: "application/vnd.github.raw+json"});
-    data[p] = typeof text === "string" ? JSON.parse(text) : text;
+    data[p] = await gh(`/repos/${repo()}/contents/candidates/${p}.json?ref=data&t=${Date.now()}`,
+                       {accept: "application/vnd.github.raw+json"});
   } catch (e) {
     if (e.status === 404) data[p] = {checked_at: null, items: []};
     else throw e;
@@ -198,9 +207,10 @@ async function dispatch(inputs) {
   return {runId: r && r.workflow_run_id || null, since};
 }
 
-async function findRun(since) {
-  const r = await gh(`/repos/${repo()}/actions/workflows/${WF}/runs?event=workflow_dispatch&per_page=10`);
-  const runs = r.workflow_runs.filter(x => new Date(x.created_at).getTime() >= since - 15000);
+async function findRun(p, since) {
+  const r = await gh(`/repos/${repo()}/actions/workflows/${WF}/runs?event=workflow_dispatch&per_page=20`);
+  const taken = new Set(PROVIDERS.map(q => jobs[q]?.runId).filter(Boolean));
+  const runs = r.workflow_runs.filter(x => new Date(x.created_at).getTime() >= since - 15000 && !taken.has(x.id));
   runs.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
   return runs[0] || null;
 }
@@ -236,19 +246,21 @@ function errorHelp(p, code) {
          || "しばらくしてからもう一度「今すぐチェック」を押してください。";
 }
 
-function banner(html, cls = "") { $("banner").innerHTML = html ? `<div class="banner ${cls}">${html}</div>` : ""; }
+// お知らせはタブごとに持ち、開いているタブの分だけ表示する
+function banner(p, html, cls = "") { banners[p] = html ? {html, cls} : null; showBanner(); }
+function showBanner() { const b = banners[provider]; $("banner").innerHTML = b ? `<div class="banner ${b.cls}">${b.html}</div>` : ""; }
 
 function render() {
   for (const b of document.querySelectorAll(".tabs button")) {
-    const p = b.dataset.p, n = data[p]?.items?.length || 0, badge = b.querySelector(".n");
+    const p = b.dataset.p, n = data[p] && !data[p].error ? data[p].items.length : 0, badge = b.querySelector(".n");
     b.setAttribute("aria-selected", p === provider);
     badge.hidden = !n; badge.textContent = n;
   }
-  const d = data[provider];
+  showBanner();
+  const d = data[provider], job = jobs[provider], busy = !!job;
   $("checked").textContent = !d ? "読み込み中…" : d.error === "not_configured" ? "未設定" : d.error ? "前回のチェックは失敗" : d.checked_at ? "最終チェック：" + when(d.checked_at) : "まだチェックしていません";
-  const busy = job && job.provider === provider;
-  $("checkBtn").disabled = !!busy;
-  const goneSet = new Set(busy && job.kind === "delete" ? job.uids : []);
+  $("checkBtn").disabled = busy;
+  const goneSet = new Set(job && job.kind === "delete" ? job.uids : []);
   if (!d) { $("list").innerHTML = ""; }
   else if (d.error) {
     $("list").innerHTML = `<div class="empty"><b>${esc(errorTitle(provider, d.error))}</b>${errorHelp(provider, d.error)}</div>`;
@@ -267,68 +279,69 @@ function render() {
         </span>
       </button>`).join("");
   }
-  const n = [...selected].filter(u => d?.items.some(m => m.uid === u)).length;
-  $("delBtn").disabled = !n || !!busy;
-  $("delBtn").textContent = busy && job.kind === "delete" ? "削除しています…" : n ? `${n}件を削除` : "選んでください";
   const total = d && !d.error ? d.items.length : 0;
+  const n = total ? d.items.filter(m => selected.has(m.uid)).length : 0;
+  $("delBtn").disabled = !n || busy;
+  $("delBtn").textContent = job?.kind === "delete" ? "削除しています…" : job ? "チェックしています…" : n ? `${n}件を削除` : "選んでください";
   $("bar").hidden = !total;
   $("selInfo").textContent = `${total}件中 ${n}件を選択中`;
-  $("selAll").disabled = !!busy || n === total;
-  $("selNone").disabled = !!busy || n === 0;
+  $("selAll").disabled = busy || n === total;
+  $("selNone").disabled = busy || n === 0;
 }
 
-function showError(e) {
-  if (e.status === 401) { banner("トークンが正しくないか、期限が切れています。右上の設定から入れ直してください。", "err"); return; }
-  if (e.status === 403 || e.status === 404) { banner("GitHub に操作を断られました。トークンの権限（Actions: Read and write、Contents: Read-only、対象リポジトリ Mail）を確認してください。<br><small>" + esc(e.message) + "</small>", "err"); return; }
-  banner("うまくいきませんでした：" + esc(e.message || e) + "（電波を確認して、もう一度お試しください）", "err");
+function showError(p, e) {
+  if (e.status === 401) { PROVIDERS.forEach(q => banner(q, "トークンが正しくないか、期限が切れています。右上の設定から入れ直してください。", "err")); return; }
+  if (e.status === 403 || e.status === 404) { banner(p, "GitHub に操作を断られました。トークンの権限（Actions: Read and write、Contents: Read-only、対象リポジトリ Mail）を確認してください。<br><small>" + esc(e.message) + "</small>", "err"); return; }
+  banner(p, "GitHub につながりませんでした。電波を確認して、もう一度お試しください。<br><small>" + esc(e.message || e) + "</small>", "err");
 }
 
 // ---------- 実行と待ち合わせ ----------
-async function start(kind, uids = []) {
-  const p = provider;
+async function start(p, kind, uids = []) {
   try {
-    banner(`<span class="spin"></span>${kind === "delete" ? "削除を始めています…" : "チェックを始めています…"}`);
+    banner(p, `<span class="spin"></span>${kind === "delete" ? "削除を始めています…" : "チェックを始めています…"}`);
     const inputs = {provider: p, action: kind === "delete" ? "delete" : "list", uids: uids.join(","), days: "30"};
     const {runId, since} = await dispatch(inputs);
-    job = {provider: p, kind, uids, runId, since};
-    store.set("job", job);
-    if (kind === "delete") uids.forEach(u => selected.delete(u));
+    jobs[p] = {kind, uids, runId, since};
+    saveJobs();
+    if (kind === "delete" && p === provider) uids.forEach(u => selected.delete(u));
     render();
-    watch();
-  } catch (e) { showError(e); }
+    watch(p);
+  } catch (e) { showError(p, e); }
 }
 
-let watching = false;
-async function watch() {
-  if (!job || watching) return;
-  watching = true;
-  const label = job.kind === "delete" ? `${job.uids.length}件を削除しています` : `${NAMES[job.provider]}をチェックしています`;
+const watching = new Set();
+async function watch(p) {
+  const job = jobs[p];
+  if (!job || watching.has(p)) return;
+  watching.add(p);
+  const label = job.kind === "delete" ? `${job.uids.length}件を削除しています` : "チェックしています";
   try {
-    for (let i = 0; i < 120 && job; i++) {
+    while (jobs[p]) {
       const sec = Math.round((Date.now() - job.since) / 1000);
-      banner(`<span class="spin"></span><span>${label}…（${sec}秒）<br><small>ふつう1〜2分かかります。アプリを閉じても続きます。</small></span>`);
+      banner(p, `<span class="spin"></span><span>${label}…（${sec}秒）<br><small>ふつう1〜2分かかります。アプリを閉じても続きます。</small></span>`);
       let run = null;
       if (job.runId) run = await gh(`/repos/${repo()}/actions/runs/${job.runId}`);
-      else { run = await findRun(job.since); if (run) { job.runId = run.id; store.set("job", job); } }
+      else { run = await findRun(p, job.since); if (run) { job.runId = run.id; saveJobs(); } }
       if (run && run.status === "completed") {
-        const p = job.provider, ok = run.conclusion === "success", kind = job.kind, n = job.uids.length;
-        job = null; store.set("job", null);
+        const ok = run.conclusion === "success", kind = job.kind, n = job.uids.length;
+        delete jobs[p]; saveJobs();
         await loadList(p);
         if (p === provider) selectAll();
-        render();
         const err = data[p]?.error;
-        if (p !== provider) banner("");
-        else if (ok && !err) banner(kind === "delete" ? `${n}件を削除しました。` : "チェックが終わりました。");
-        else if (err) banner(`${kind === "delete" ? "削除できませんでした。" : ""}${esc(errorTitle(p, err))}。`, "err");
-        else banner(`${kind === "delete" ? "削除" : "チェック"}の途中でエラーが起きました。もう一度試しても同じなら、<a href="${esc(run.html_url)}" target="_blank" rel="noopener">GitHub の記録</a>を Claude に見せてください。`, "err");
+        if (ok && !err) banner(p, kind === "delete" ? `${n}件を削除しました。` : "チェックが終わりました。");
+        else if (err) banner(p, `${kind === "delete" ? "削除できませんでした。" : ""}${esc(errorTitle(p, err))}。`, "err");
+        else banner(p, `${kind === "delete" ? "削除" : "チェック"}の途中でエラーが起きました。もう一度試しても同じなら、<a href="${esc(run.html_url)}" target="_blank" rel="noopener">GitHub の記録</a>を Claude に見せてください。`, "err");
+        render();
         return;
       }
-      if (Date.now() - job.since > 15 * 60 * 1000) break;
+      if (Date.now() - job.since > 15 * 60 * 1000) {
+        banner(p, "時間がかかっています。しばらくしてからアプリを開き直してください。", "err");
+        return;
+      }
       await new Promise(r => setTimeout(r, 5000));
     }
-    if (job) { banner("時間がかかっています。しばらくしてからアプリを開き直してください。", "err"); }
-  } catch (e) { showError(e); }
-  finally { watching = false; }
+  } catch (e) { showError(p, e); }
+  finally { watching.delete(p); }
 }
 
 // ---------- 操作 ----------
@@ -336,17 +349,16 @@ $("list").addEventListener("click", e => {
   const b = e.target.closest(".mail"); if (!b) return;
   const u = b.dataset.uid;
   selected.has(u) ? selected.delete(u) : selected.add(u);
-  b.setAttribute("aria-pressed", selected.has(u));
   render();
 });
 $("selAll").addEventListener("click", () => { selectAll(); render(); });
 $("selNone").addEventListener("click", () => { selected.clear(); render(); });
 for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", async () => {
-  provider = b.dataset.p; store.set("provider", provider); selectAll();
-  if (!job || job.provider === provider) banner(""); render();
-  if (!data[provider]) { try { await loadList(provider); selectAll(); render(); } catch (e) { showError(e); } }
+  if (provider === b.dataset.p) return;
+  provider = b.dataset.p; store.set("provider", provider); selectAll(); render();
+  if (!data[provider]) { try { await loadList(provider); selectAll(); render(); } catch (e) { showError(provider, e); } }
 });
-$("checkBtn").addEventListener("click", () => start("list"));
+$("checkBtn").addEventListener("click", () => start(provider, "list"));
 $("delBtn").addEventListener("click", () => {
   const items = (data[provider]?.items || []).filter(m => selected.has(m.uid));
   if (!items.length) return;
@@ -358,7 +370,7 @@ $("cancelBtn").addEventListener("click", () => $("confirmDlg").close());
 $("goBtn").addEventListener("click", () => {
   $("confirmDlg").close();
   const uids = (data[provider]?.items || []).filter(m => selected.has(m.uid)).map(m => m.uid);
-  start("delete", uids);
+  start(provider, "delete", uids);
 });
 function openSettings() { $("tokenIn").value = ""; $("tokenIn").placeholder = store.get("token", "") ? "設定済み（変えるときだけ入力）" : "github_pat_…"; $("repoIn").value = repo(); $("setDlg").showModal(); }
 $("settingsBtn").addEventListener("click", openSettings);
@@ -367,22 +379,24 @@ $("setForm").addEventListener("submit", async e => {
   e.preventDefault();
   const t = $("tokenIn").value.trim(); if (t) store.set("token", t);
   const r = $("repoIn").value.trim(); if (r) store.set("repo", r);
-  $("setDlg").close(); banner(""); await boot();
+  $("setDlg").close(); PROVIDERS.forEach(q => banners[q] = null); await boot();
 });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (job) watch(); else refresh(); } });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  PROVIDERS.forEach(q => { if (jobs[q]) watch(q); });
+  if (!jobs[provider]) refresh();
+});
 
 async function refresh() {
-  try { await loadList(provider); selectAll(); render(); } catch (e) { showError(e); }
+  try { await loadList(provider); selectAll(); render(); } catch (e) { showError(provider, e); }
 }
 async function boot() {
   render();
   if (!store.get("token", "")) { $("checked").textContent = "設定が必要です"; openSettings(); return; }
-  try {
-    await Promise.all(["biglobe", "softbank"].map(p => loadList(p).catch(e => { if (p === provider) throw e; })));
-    selectAll();
-    render();
-    if (job) watch();
-  } catch (e) { render(); showError(e); }
+  await Promise.all(PROVIDERS.map(p => loadList(p).catch(e => showError(p, e))));
+  selectAll();
+  render();
+  PROVIDERS.forEach(q => { if (jobs[q]) watch(q); });
 }
 boot();
 }

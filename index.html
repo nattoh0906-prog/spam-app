@@ -353,10 +353,13 @@ $("list").addEventListener("click", e => {
 });
 $("selAll").addEventListener("click", () => { selectAll(); render(); });
 $("selNone").addEventListener("click", () => { selected.clear(); render(); });
+const scrollPos = {};  // タブごとのスクロール位置
 for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", async () => {
   if (provider === b.dataset.p) return;
+  scrollPos[provider] = window.scrollY;  // 今のタブのスクロール位置を覚えておく
   provider = b.dataset.p; store.set("provider", provider); selectAll(); render();
-  if (!data[provider]) { try { await loadList(provider); selectAll(); render(); } catch (e) { showError(provider, e); } }
+  window.scrollTo(0, scrollPos[provider] || 0);  // 切り替え先のタブの位置に戻す
+  if (!data[provider]) { try { await loadList(provider); selectAll(); render(); window.scrollTo(0, scrollPos[provider] || 0); } catch (e) { showError(provider, e); } }
 });
 $("checkBtn").addEventListener("click", () => start(provider, "list"));
 $("delBtn").addEventListener("click", () => {

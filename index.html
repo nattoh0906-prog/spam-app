@@ -38,6 +38,7 @@ h1{font-size:22px;line-height:1.2;margin:0;flex:1}
 .check-btn{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 14px;font-size:14px;font-weight:600;min-height:36px}
 main{max-width:720px;margin:0 auto;padding:12px 12px 0}
 .banner{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px}
+header .banner{margin:8px 0 0;padding:8px 12px;border-radius:12px;font-size:13px;line-height:1.4;background:var(--bg)}
 .banner.err{border-color:var(--accent);color:var(--chip-ink)}
 .spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--accent);animation:sp 1s linear infinite;flex:none}
 @keyframes sp{to{transform:rotate(1turn)}}
@@ -100,10 +101,10 @@ code{font-size:13px;background:var(--bg);padding:1px 5px;border-radius:5px;overf
  </div>
  <div class="meta"><span id="checked">読み込み中…</span><button class="check-btn" id="checkBtn">今すぐチェック</button></div>
  <div class="bar" id="bar" hidden><span id="selInfo"></span><button id="selAll">全選択</button><button id="selNone">全解除</button></div>
+ <div id="banner"></div>
 </header>
 
 <main>
- <div id="banner"></div>
  <div id="list"></div>
 </main>
 
@@ -336,7 +337,7 @@ async function watch(p) {
   try {
     while (jobs[p]) {
       const sec = Math.round((Date.now() - job.since) / 1000);
-      banner(p, `<span class="spin"></span><span>${label}…（${sec}秒経過）<br><small>完了まで1〜2分ほどかかります。アプリを閉じても処理は続きます。</small></span>`);
+      banner(p, `<span class="spin"></span><span>${label}…（${sec}秒経過）<br><small>1〜2分で完了。アプリを閉じても続きます。</small></span>`);
       let run = null;
       if (job.runId) run = await gh(`/repos/${repo()}/actions/runs/${job.runId}`);
       else { run = await findRun(p, job.since); if (run) { job.runId = run.id; saveJobs(); } }

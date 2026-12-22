@@ -35,7 +35,10 @@ h1{font-size:22px;line-height:1.2;margin:0;flex:1}
 .tabs .n{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--accent);color:#fff;font-size:12px;line-height:20px}
 .meta{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--sub)}
 .meta span{flex:1}
-.check-btn{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 14px;font-size:14px;font-weight:600;min-height:36px}
+.check-btn{border:1.5px solid var(--accent);background:var(--card);color:var(--accent);display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:6px 14px;font-size:14px;font-weight:600;min-height:36px}
+.check-btn:active{background:var(--sel)}
+.check-btn:disabled{border-color:var(--line);background:var(--bg);color:var(--sub);opacity:.7}
+.check-btn .spin{width:14px;height:14px;border-width:2px}
 main{max-width:720px;margin:0 auto;padding:12px 12px 0}
 .banner{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px}
 header .banner{margin:8px 0 0;padding:8px 12px;border-radius:12px;font-size:13px;line-height:1.4;background:var(--bg)}
@@ -279,6 +282,7 @@ function render() {
   const d = data[provider], job = jobs[provider], busy = !!job;
   $("checked").textContent = !d ? "読み込み中…" : d.error === "not_configured" ? "未設定" : d.error ? "前回のチェックに失敗しました" : d.checked_at ? "最終チェック：" + when(d.checked_at) : "まだチェックしていません";
   $("checkBtn").disabled = busy;
+  $("checkBtn").innerHTML = job?.kind === "list" ? '<span class="spin"></span>チェック中…' : "今すぐチェック";
   const goneSet = new Set(job && job.kind === "delete" ? job.uids : []);
   if (!d) { $("list").innerHTML = ""; }
   else if (d.error) {

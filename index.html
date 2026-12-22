@@ -144,6 +144,17 @@ code{font-size:13px;background:var(--bg);padding:1px 5px;border-radius:5px;overf
 </dialog>
 
 <script>
+// 新しい版が公開されていたら自動で切り替える（iPhone は古い画面をしばらく覚えていることがあるため）
+const APP_VERSION = "2026-12-22b";
+async function checkUpdate() {
+  try {
+    const res = await fetch("./?check=" + Date.now(), {cache: "no-store"});
+    const m = (await res.text()).match(/const APP_VERSION = "([^"]+)"/);
+    if (m && m[1] !== APP_VERSION) location.replace("./?v=" + encodeURIComponent(m[1]));
+  } catch (e) { /* 通信できないときはそのまま */ }
+}
+checkUpdate();
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(); });
 {
 const DEFAULT_REPO = "nattoh0906-prog/Mail";
 const WF = "review-spam.yml";

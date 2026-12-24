@@ -145,7 +145,7 @@ code{font-size:13px;background:var(--bg);padding:1px 5px;border-radius:5px;overf
 
 <script>
 // 新しい版が公開されていたら自動で切り替える（iPhone は古い画面をしばらく覚えていることがあるため）
-const APP_VERSION = "2026-12-24a";
+const APP_VERSION = "2026-12-24b";
 async function checkUpdate() {
   try {
     const res = await fetch("./?check=" + Date.now(), {cache: "no-store"});
@@ -300,7 +300,7 @@ function render() {
     $("list").innerHTML = `<div class="empty"><b>${esc(errorTitle(provider, d.error))}</b>${errorHelp(provider, d.error)}</div>`;
   }
   else if (!d.items.length) {
-    $("list").innerHTML = `<div class="empty"><b>迷惑メールは見つかりませんでした</b>${d.checked_at ? "直近1ヶ月分をチェック済みです。" : "「今すぐチェック」を押してください。"}</div>`;
+    $("list").innerHTML = `<div class="empty"><b>迷惑メールは見つかりませんでした</b>${d.checked_at ? "前回のチェック以降に届いたメールまで確認済みです。" : "「今すぐチェック」を押してください。"}</div>`;
   } else {
     $("list").innerHTML = d.items.map(m => `
       <button class="mail${goneSet.has(m.uid) ? " gone" : ""}" data-uid="${esc(m.uid)}" aria-pressed="${selected.has(m.uid)}">
@@ -333,7 +333,7 @@ function showError(p, e) {
 async function start(p, kind, uids = []) {
   try {
     banner(p, `<span class="spin"></span>${kind === "delete" ? "削除を開始しています…" : "チェックを開始しています…"}`);
-    const inputs = {provider: p, action: kind === "delete" ? "delete" : "list", uids: uids.join(","), days: "30"};
+    const inputs = {provider: p, action: kind === "delete" ? "delete" : "list", uids: uids.join(","), days: ""};
     const {runId, since} = await dispatch(inputs);
     jobs[p] = {kind, uids, runId, since};
     saveJobs();
